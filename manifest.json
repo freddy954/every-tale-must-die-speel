@@ -1,0 +1,11 @@
+{
+  "name": "Every Tale Must Die",
+  "short_name": "Every Tale",
+  "lang": "nl",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [{ "src": "icoon.png", "sizes": "512x512", "type": "image/png" }]
+}

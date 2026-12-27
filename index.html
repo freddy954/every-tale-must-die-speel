@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Every Tale">
+<meta name="theme-color" content="#050507">
+<title>Every Tale Must Die</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icoon.png">
+<link rel="apple-touch-icon" href="icoon.png">
+<style>
+html, body { margin: 0; height: 100%; background: #050507; overflow: hidden; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+body { position: fixed; inset: 0; color: #e0d6bf; font-family: Georgia, "Times New Roman", serif; }
+#canvas { display: block; outline: none; touch-action: none; }
+.laag { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; background: #050507; text-align: center; padding: 24px; box-sizing: border-box; }
+h1 { font-weight: normal; font-size: 30px; margin: 0; color: #b8945a; }
+p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
+#baan { width: min(320px, 70vw); height: 6px; border: 1px solid #b8945a; }
+#vulling { height: 100%; width: 0; background: #7a1212; }
+#draai { display: none; z-index: 2; }
+@media (orientation: portrait) and (pointer: coarse) { #draai { display: flex; } }
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Deze browser ondersteunt geen canvas.</canvas>
+<div id="laden" class="laag"><h1>Every Tale Must Die</h1><div id="baan"><div id="vulling"></div></div><p id="melding">Laden</p></div>
+<div id="draai" class="laag"><h1>Draai je telefoon</h1><p>Het spel werkt in liggend beeld. Staat draaien vast, zet dat dan even uit.</p></div>
+<script src="index.js"></script>
+<script>
+(function () {
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5212848,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.1.0';
+  var laden = document.getElementById('laden'), melding = document.getElementById('melding');
+  function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
+  var mist = Engine.getMissingFeatures({ threads: false });
+  if (mist.length) { fout('Deze browser kan het spel niet draaien: ' + mist.join(', ')); return; }
+  // Het versienummer in de naam voorkomt dat de telefoon een oude versie toont.
+  config.mainPack = config.executable + '-' + versie + '.pck';
+  new Engine(config).startGame({
+    onProgress: function (nu, totaal) {
+      if (totaal > 0) document.getElementById('vulling').style.width = Math.round(100 * nu / totaal) + '%';
+    }
+  }).then(function () { laden.style.display = 'none'; }, function (e) { console.error(e); fout('Starten mislukt: ' + (e.message || e)); });
+}());
+</script>
+</body>
+</html>
+
