@@ -36,8 +36,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <script src="index.js"></script>
 <script>
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":17754208,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.6.0';
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":17754048,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.6.1';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
@@ -49,6 +49,50 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
       if (totaal > 0) document.getElementById('vulling').style.width = Math.round(100 * nu / totaal) + '%';
     }
   }).then(function () { laden.style.display = 'none'; }, function (e) { console.error(e); fout('Starten mislukt: ' + (e.message || e)); });
+}());
+
+// Haalt een laag kleding op. Geeft null zolang hij onderweg is, een tekst als het hapert en anders de inhoud.
+// Het spel vraagt elk beeld opnieuw. Mislukt het, dan probeert dit het na een paar seconden weer.
+var onderweg = {};
+window.haalLaag = function (naam, versie) {
+  var l = onderweg[naam];
+  if (l && l.inhoud) { delete onderweg[naam]; return l.inhoud; }
+  if (!l || (l.fout && Date.now() > l.weer)) {
+    var keer = l ? l.keer + 1 : 1;
+    l = onderweg[naam] = { keer: keer, fout: '', weer: 0, inhoud: null, oud: l ? l.fout : '' };
+    fetch('kleding/' + naam + '.laag?v=' + versie).then(function (r) {
+      if (!r.ok) throw new Error('fout ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (b) { l.inhoud = b; }).catch(function (e) {
+      l.fout = naam + ': ' + (e.message || e);
+      l.weer = Date.now() + Math.min(8000, 1000 * keer);
+    });
+  }
+  return l.fout || l.oud || null;
+};
+
+// iPhone vanaf het beginscherm: na het kantelen rekent Safari de statusbalk nog mee en blijft er onder een balk leeg.
+// Eerst laten we Safari opnieuw meten. Helpt dat niet, dan geven we het spel zelf de echte hoogte.
+(function () {
+  if (!navigator.standalone) return;
+  var meta = document.querySelector('meta[name=viewport]'), inhoud = meta.content;
+  var gemeten = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  var hoogte = function () { return gemeten && gemeten.get ? gemeten.get.call(window) : document.documentElement.clientHeight; };
+  var liggend = function () { return window.innerWidth > hoogte(); };
+  var echt = function () { return liggend() ? Math.min(screen.width, screen.height) : hoogte(); };
+  Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return Math.max(hoogte(), echt()); } });
+  function pas() {
+    var kort = liggend() && hoogte() < echt() - 4;
+    document.documentElement.style.height = document.body.style.height = kort ? echt() + 'px' : '';
+    document.body.style.bottom = kort ? 'auto' : '';
+  }
+  function meet() {
+    meta.content = inhoud.replace('viewport-fit=cover', 'viewport-fit=auto');
+    setTimeout(function () { meta.content = inhoud; setTimeout(pas, 150); setTimeout(pas, 800); }, 60);
+  }
+  window.addEventListener('orientationchange', function () { setTimeout(meet, 250); });
+  window.addEventListener('resize', pas);
+  if (liggend() && hoogte() < echt() - 4) meet();
 }());
 </script>
 </body>

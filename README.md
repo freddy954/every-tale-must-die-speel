@@ -1,4 +1,4 @@
-# Every Tale Must Die, testversie 0.6.0
+# Every Tale Must Die, testversie 0.6.1
 
 Alleen het gebouwde spel. Speel het op https://freddy954.github.io/every-tale-must-die-speel/
 
