@@ -52,8 +52,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <script src="index.js"></script>
 <script>
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":41704980,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.14.0';
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":22618056,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.14.1';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
@@ -177,16 +177,18 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   el('vdicht').onclick = function () { el('voortgang').style.display = 'none'; };
 }());
 
-// Haalt een laag kleding op. Geeft null zolang hij onderweg is, een tekst als het hapert en anders de inhoud.
+// Haalt een bestand op: een laag kleding of de beelden van een gebied. Geeft null zolang het onderweg is, een tekst als het
+// hapert en anders de inhoud. Met laatLiggen blijft de inhoud klaarstaan tot het spel hem echt nodig heeft.
 // Het spel vraagt elk beeld opnieuw. Mislukt het, dan probeert dit het na een paar seconden weer.
 var onderweg = {};
-window.haalLaag = function (naam, versie) {
+window.haalLaag = function (naam, versie) { return window.haalBestand('kleding/' + naam + '.laag', versie, false); };
+window.haalBestand = function (naam, versie, laatLiggen) {
   var l = onderweg[naam];
-  if (l && l.inhoud) { delete onderweg[naam]; return l.inhoud; }
+  if (l && l.inhoud) { if (laatLiggen) return null; delete onderweg[naam]; return l.inhoud; }
   if (!l || (l.fout && Date.now() > l.weer)) {
     var keer = l ? l.keer + 1 : 1;
     l = onderweg[naam] = { keer: keer, fout: '', weer: 0, inhoud: null, oud: l ? l.fout : '' };
-    fetch('kleding/' + naam + '.laag?v=' + versie).then(function (r) {
+    fetch(naam + '?v=' + versie).then(function (r) {
       if (!r.ok) throw new Error('fout ' + r.status);
       return r.arrayBuffer();
     }).then(function (b) { l.inhoud = b; }).catch(function (e) {
