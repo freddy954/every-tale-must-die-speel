@@ -25,6 +25,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 #baan { width: min(320px, 70vw); height: 6px; border: 1px solid #b8945a; }
 #vulling { height: 100%; width: 0; background: #7a1212; }
 #draai { display: none; z-index: 2; }
+#nieuw { display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 12px 22px;
+  background: #6b0f0f; border: 1px solid #b8945a; color: #e0d6bf; font: 18px Georgia, serif; touch-action: manipulation; }
 @media (orientation: portrait) and (pointer: coarse) { #draai { display: flex; } }
 </style>
 
@@ -33,22 +35,51 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <canvas id="canvas" tabindex="0">Deze browser ondersteunt geen canvas.</canvas>
 <div id="laden" class="laag"><h1>Every Tale Must Die</h1><div id="baan"><div id="vulling"></div></div><p id="melding">Laden</p></div>
 <div id="draai" class="laag"><h1>Draai je telefoon</h1><p>Het spel werkt in liggend beeld. Staat draaien vast, zet dat dan even uit.</p></div>
+<button id="nieuw">Nieuwe versie, tik om te laden</button>
 <script src="index.js"></script>
 <script>
 (function () {
   var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20506784,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.8.0';
+  var versie = '0.8.1';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
   if (mist.length) { fout('Deze browser kan het spel niet draaien: ' + mist.join(', ')); return; }
   // Het versienummer in de naam voorkomt dat de telefoon een oude versie toont.
   config.mainPack = config.executable + '-' + versie + '.pck';
-  new Engine(config).startGame({
+
+  // Een icoon op het beginscherm houdt een oude pagina vast. Daarom vragen we zelf wat de nieuwste versie is.
+  // Geeft null als dat niet lukt, bijvoorbeeld zonder verbinding. Dan start het spel gewoon.
+  function nieuwste() {
+    var op = new Promise(function (klaar) { setTimeout(function () { klaar(null); }, 4000); });
+    var vraag = fetch('versie.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) { t = t && t.trim(); return t && /^[0-9.]+$/.test(t) && t !== versie ? t : null; }).catch(function () { return null; });
+    return Promise.race([vraag, op]);
+  }
+  function ververs(nieuw) {
+    var naar = function () { location.replace(location.pathname + '?v=' + nieuw); };
+    fetch(location.pathname, { cache: 'reload' }).then(naar, naar);      // ververst ook wat het icoon de volgende keer opent
+  }
+  // Terug in het spel: niet vanzelf herladen, want dan is de voortgang weg.
+  var knop = document.getElementById('nieuw'), klaarstaand = null;
+  knop.addEventListener('click', function () { ververs(klaarstaand); });
+  function kijk() {
+    if (document.visibilityState !== 'visible') return;
+    nieuwste().then(function (n) { klaarstaand = n; knop.style.display = n ? 'block' : 'none'; });
+  }
+  document.addEventListener('visibilitychange', kijk);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) kijk(); });
+
+  function start() { new Engine(config).startGame({
     onProgress: function (nu, totaal) {
       if (totaal > 0) document.getElementById('vulling').style.width = Math.round(100 * nu / totaal) + '%';
     }
-  }).then(function () { laden.style.display = 'none'; }, function (e) { console.error(e); fout('Starten mislukt: ' + (e.message || e)); });
+  }).then(function () { laden.style.display = 'none'; }, function (e) { console.error(e); fout('Starten mislukt: ' + (e.message || e)); }); }
+
+  nieuwste().then(function (n) {
+    // Staat deze versie al in het adres, dan is er net ververst. Niet nog eens, anders blijft hij bezig.
+    if (n && location.search !== '?v=' + n) ververs(n); else start();
+  });
 }());
 
 // Haalt een laag kleding op. Geeft null zolang hij onderweg is, een tekst als het hapert en anders de inhoud.
