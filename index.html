@@ -51,9 +51,23 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <button id="nieuw">Nieuwe versie, tik om te laden</button>
 <script src="index.js"></script>
 <script>
+// iPhone: geluid mag pas na een aanraking, en stopt na een telefoontje of vergrendelen. We houden daarom elk geluidskanaal bij en
+// zetten het bij elke aanraking weer aan. Is de pagina uit beeld, dan gaat het uit.
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":22859664,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.17.0';
+  var Echt = window.AudioContext || window.webkitAudioContext, alle = [];
+  if (!Echt) return;
+  var Eigen = function (o) { var c = o ? new Echt(o) : new Echt(); alle.push(c); return c; };
+  Eigen.prototype = Echt.prototype;
+  window.AudioContext = Eigen;
+  function wek() { if (document.visibilityState === 'visible') alle.forEach(function (c) { if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(function () {}); }); }
+  ['touchend', 'click', 'keydown', 'pointerup'].forEach(function (s) { window.addEventListener(s, wek, true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') alle.forEach(function (c) { if (c.state === 'running') c.suspend().catch(function () {}); }); else wek();
+  });
+}());
+(function () {
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25352832,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.18.0';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
