@@ -34,6 +34,20 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   font: 19px Georgia, serif; touch-action: manipulation; }
 #voortgang button.vol { background: #6b0f0f; }
 #bestand { display: none; }
+@font-face { font-family: Fell; src: url(film/im_fell_english.ttf); font-display: block; }
+#film { display: none; position: fixed; inset: 0; z-index: 1; background: #000; font-family: Fell, Georgia, serif; }
+#fbeeld { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; color: #efe2c2; text-align: center; }
+#fbeeld video { position: absolute; inset: 0; width: 100%; height: 100%; }
+#fbeeld div { position: absolute; left: 0; right: 0; opacity: 0; white-space: nowrap; text-shadow: 0 .06em .12em #000; pointer-events: none; }
+#fonder { font-size: 2.3em; top: 88.5%; }
+#ftitel { font-size: 6.15em; top: 11%; color: #e8d6aa; line-height: 1.2; }
+#fbeeld #ftitel { text-shadow: 0 .03em .02em #140a08, 0 0 .3em rgba(4, 6, 10, .8), 0 0 .3em rgba(4, 6, 10, .8); }
+#fakte { font-size: 2.1em; top: 31.5%; color: #c9b48a; }
+#fakte::before, #fakte::after { content: ""; display: inline-block; width: 4em; height: 1px; margin: 0 .8em .3em; background: #967f58; vertical-align: middle; }
+#fzwart { inset: 0; background: #000; }
+#fmelding { display: none; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 22px; color: #c9b48a; }
+#fover { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); min-height: 48px; padding: 8px 18px;
+  background: none; border: 0; color: #c9b48a; font: 20px Fell, Georgia, serif; text-shadow: 0 1px 3px #000; touch-action: manipulation; }
 @media (orientation: portrait) and (pointer: coarse) { #draai { display: flex; } }
 </style>
 
@@ -42,6 +56,9 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <canvas id="canvas" tabindex="0">Deze browser ondersteunt geen canvas.</canvas>
 <div id="laden" class="laag"><h1>Every Tale Must Die</h1><div id="baan"><div id="vulling"></div></div><p id="melding">Laden</p></div>
 <div id="draai" class="laag"><h1>Draai je telefoon</h1><p>Het spel werkt in liggend beeld. Staat draaien vast, zet dat dan even uit.</p></div>
+<div id="film"><div id="fbeeld"><video id="fvideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+<div id="fzwart"></div><div id="fonder"></div><div id="ftitel"></div><div id="fakte"></div></div>
+<p id="fmelding"></p><button id="fover"></button></div>
 <div id="voortgang" class="laag"><h1 id="vkop">Voortgang</h1>
 <p id="vtekst"></p>
 <div id="vkeus"><button id="vbewaar" class="vol">Bewaar als bestand</button><button id="vterug">Zet een bestand terug</button></div>
@@ -66,8 +83,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   });
 }());
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29563360,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.32.0';
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29568676,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.33.0';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
@@ -193,6 +210,92 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   el('vja').onclick = function () { if (wat) wat(); };
   el('vnee').onclick = function () { vraag(null, UITLEG); };
   el('vdicht').onclick = function () { el('voortgang').style.display = 'none'; };
+}());
+
+// De openingsfilm, zie spel/film.gd. Het beeld is een gedempte video, want alleen die mag op een iPhone beginnen zonder tik op de pagina zelf.
+// Het geluid loopt los via een kanaal dat al door een aanraking is gewekt, en volgt het beeld. Hapert de video, dan wacht het geluid mee.
+// Lukt er iets niet, dan begint het spel gewoon.
+(function () {
+  var el = function (id) { return document.getElementById(id); }, v = el('fvideo'), klank = null, bron = null, sterkte = null;
+  var klaargezet = '', geluid = null, film = null, klaar = null, aan = true, laatst = 0, bezig = false;
+  var STIL = 15000;                    // zo lang mag er niets gebeuren voordat we het opgeven
+  function haal(tekst, versie) {
+    var o = JSON.parse(tekst), q = '?v=' + versie;
+    if (klaargezet === o.beeld + q) return o;
+    klaargezet = o.beeld + q; geluid = null;
+    v.src = o.beeld + q; v.load();
+    try { klank = klank || new AudioContext(); } catch (e) { klank = null; }
+    var dit = klaargezet;
+    if (klank) fetch(o.geluid + q).then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); })
+      .then(function (b) { return new Promise(function (goed, fout) { klank.decodeAudioData(b, goed, fout); }); })
+      .then(function (b) { if (klaargezet === dit) geluid = b; }).catch(function (e) { console.warn('film zonder geluid', e); });
+    return o;
+  }
+  function stilte() { if (bron) { try { bron.stop(); } catch (e) {} bron.disconnect(); bron = null; } }
+  function volg() {                    // laat het geluid gelijk lopen met het beeld
+    if (!geluid || !aan || klank.state !== 'running') return;
+    if (bron && Math.abs(klank.currentTime - bron.nul - v.currentTime) < .12) return;
+    stilte();
+    if (v.currentTime >= geluid.duration) return;
+    bron = klank.createBufferSource(); bron.buffer = geluid;
+    sterkte = klank.createGain(); sterkte.gain.setValueAtTime(0, klank.currentTime); sterkte.gain.linearRampToValueAtTime(1, klank.currentTime + .04);
+    bron.connect(sterkte); sterkte.connect(klank.destination);
+    bron.nul = klank.currentTime - v.currentTime; bron.start(0, v.currentTime);
+  }
+  function maat() {
+    var b = document.documentElement.clientWidth, h = document.documentElement.clientHeight, w = Math.min(b, h * 1600 / 670);
+    el('fbeeld').style.width = w + 'px'; el('fbeeld').style.height = w * 670 / 1600 + 'px'; el('fbeeld').style.fontSize = w / 100 + 'px';
+  }
+  function deel(t, a, b) { return Math.min(1, Math.max(0, (t - a) / (b - a))); }
+  function speelbaar() { return document.visibilityState === 'visible' && !matchMedia('(orientation: portrait) and (pointer: coarse)').matches; }
+  function begin() {
+    var p = v.play();
+    if (p) p.then(function () { if (bezig) melding(''); }, function (e) { if (bezig && e.name === 'NotAllowedError' && speelbaar()) melding(film.woorden.tik); });
+  }
+  function melding(tekst) { el('fmelding').textContent = tekst; el('fmelding').style.display = tekst ? 'block' : 'none'; }
+  function beeld() {
+    if (!bezig) return;
+    requestAnimationFrame(beeld);
+    var t = v.currentTime, nu = Date.now(), wacht = !speelbaar();
+    if (wacht) { if (!v.paused) v.pause(); stilte(); laatst = nu; return; }
+    var tikken = el('fmelding').textContent === film.woorden.tik;
+    if (v.paused && !v.ended && !tikken) begin();
+    if (t !== beeld.t) { beeld.t = t; laatst = nu; if (!tikken) melding(''); }
+    else if (tikken) laatst = nu;
+    else if (nu - laatst > STIL) return stop();
+    else if (nu - laatst > 1200) { stilte(); melding(film.woorden.laden); }
+    if (!v.paused && nu - laatst < 300 && t > 0) volg();
+    var regel = '', zicht = 0;
+    film.teksten.forEach(function (r) { if (t >= r.van && t <= r.tot) { regel = r.tekst; zicht = Math.min(deel(t, r.van, r.van + .5), 1 - deel(t, r.tot - .3, r.tot)); } });
+    if (regel) el('fonder').textContent = regel;
+    el('fonder').style.opacity = zicht;
+    el('ftitel').style.opacity = deel(t, film.titel_op, film.titel_op + .6); el('fakte').style.opacity = deel(t, film.titel_op + .65, film.titel_op + 1.35);
+    el('fzwart').style.opacity = deel(t, film.duur - .7, film.duur - .1);
+    ['fonder', 'ftitel', 'fakte'].forEach(function (i) { el(i).style.filter = ''; if (t > film.duur - .7) el(i).style.opacity *= 1 - deel(t, film.duur - .7, film.duur - .1); });
+    if (v.ended || t >= film.duur - .04) stop();
+  }
+  function stop() {
+    if (!bezig) return;
+    bezig = false; stilte(); v.pause();
+    v.removeAttribute('src'); v.load(); klaargezet = ''; geluid = null;        // geeft het geheugen terug aan het spel
+    el('film').style.display = 'none';
+    var k = klaar; klaar = null; if (k) k();
+  }
+  window.etmdFilm = {
+    haal: function (tekst, versie) { if (!bezig) haal(tekst, versie); },
+    speel: function (tekst, versie, met_geluid, terug) {
+      if (bezig) return;
+      film = haal(tekst, versie); klaar = terug; aan = met_geluid; bezig = true; laatst = Date.now(); beeld.t = -1;
+      el('fover').textContent = film.woorden.overslaan + ' \u203a\u203a'; el('ftitel').textContent = film.woorden.titel; el('fakte').textContent = film.woorden.akte; el('fonder').textContent = '';
+      el('film').style.display = 'block'; melding(''); maat();
+      begin(); requestAnimationFrame(beeld);
+    }
+  };
+  v.addEventListener('error', function () { if (v.getAttribute('src')) { if (bezig) stop(); else klaargezet = ''; } });
+  v.addEventListener('waiting', stilte);
+  el('fover').addEventListener('click', function (e) { e.stopPropagation(); stop(); });
+  el('film').addEventListener('click', function () { if (bezig && v.paused && speelbaar()) { melding(''); begin(); } });
+  window.addEventListener('resize', function () { if (bezig) { maat(); setTimeout(maat, 400); } });
 }());
 
 // Haalt een bestand op: een laag kleding of de beelden van een gebied. Geeft null zolang het onderweg is, een tekst als het
