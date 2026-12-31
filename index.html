@@ -42,9 +42,9 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 <canvas id="canvas" tabindex="0">Deze browser ondersteunt geen canvas.</canvas>
 <div id="laden" class="laag"><h1>Every Tale Must Die</h1><div id="baan"><div id="vulling"></div></div><p id="melding">Laden</p></div>
 <div id="draai" class="laag"><h1>Draai je telefoon</h1><p>Het spel werkt in liggend beeld. Staat draaien vast, zet dat dan even uit.</p></div>
-<div id="voortgang" class="laag"><h1>Voortgang</h1>
+<div id="voortgang" class="laag"><h1 id="vkop">Voortgang</h1>
 <p id="vtekst"></p>
-<div id="vkeus"><button id="vbewaar" class="vol">Bewaar als bestand</button><button id="vterug">Zet een bestand terug</button><button id="vopnieuw">Opnieuw beginnen</button></div>
+<div id="vkeus"><button id="vbewaar" class="vol">Bewaar als bestand</button><button id="vterug">Zet een bestand terug</button></div>
 <div id="vzeker"><button id="vja" class="vol">Ja</button><button id="vnee">Nee</button></div>
 <div><button id="vdicht">Sluiten</button></div>
 <input id="bestand" type="file" accept=".json,application/json"></div>
@@ -66,8 +66,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   });
 }());
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":27046204,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.27.0';
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":28568836,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.29.0';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
@@ -112,23 +112,26 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
 // De voortgang van de speler, zie spel/opslag.gd. localStorage is meteen bewaard, ook als Safari het spel sluit.
 // Knoppen voor bestanden staan hier en niet in het spel, omdat een browser daarvoor een echte tik op de pagina eist.
 (function () {
-  var SLEUTEL = 'etmd_voortgang', dicht = false, wat = null;
+  var dicht = false, wat = null, wie = 'rood', over = 'Rood', ALGEMEEN = 'etmd_algemeen';
+  // Elke held een eigen spel. Rood houdt de naam van voor het startscherm.
+  function sleutel(held) { return 'etmd_voortgang' + (held === 'rood' ? '' : '_' + held); }
   var el = function (id) { return document.getElementById(id); };
   var UITLEG = 'Het spel bewaart je voortgang vanzelf op dit toestel. Safari en het icoon op je beginscherm bewaren elk hun eigen voortgang. Met een bestand heb je een reserve en kun je hem overzetten.';
-  function lees(sleutel) { try { return localStorage.getItem(sleutel) || ''; } catch (e) { return ''; } }
+  function lees(naam) { try { return localStorage.getItem(naam) || ''; } catch (e) { return ''; } }
   var o = window.etmdOpslag = {
     bijVerlaten: null,
-    lees: function (vorige) { return lees(SLEUTEL + (vorige ? '_vorige' : '')); },
-    schrijf: function (tekst) {
+    lees: function (held, vorige) { return lees(sleutel(held) + (vorige ? '_vorige' : '')); },
+    leesAlgemeen: function () { return lees(ALGEMEEN); },
+    schrijfAlgemeen: function (tekst) { try { localStorage.setItem(ALGEMEEN, tekst); } catch (e) {} },
+    wis: function (held) { vervang(sleutel(held), ''); },
+    schrijf: function (held, tekst) {
       if (dicht) return true;          // er is net iets teruggezet of gewist, het oude spel mag dat niet overschrijven
       try {
-        var oud = localStorage.getItem(SLEUTEL);
-        if (oud) localStorage.setItem(SLEUTEL + '_vorige', oud);
-        localStorage.setItem(SLEUTEL, tekst);
+        vervang(sleutel(held), tekst);
         return true;
       } catch (e) { return false; }
     },
-    toon: function () { bewaarNu(); vraag(null, UITLEG); el('voortgang').style.display = 'flex'; }
+    toon: function (held, naam) { wie = held; over = naam; el('vkop').textContent = 'Voortgang van ' + over; bewaarNu(); vraag(null, UITLEG); el('voortgang').style.display = 'flex'; }
   };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   function bewaarNu() { if (o.bijVerlaten) o.bijVerlaten(); }
@@ -142,12 +145,13 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
     el('vzeker').style.display = doe ? 'flex' : 'none';
     el('vdicht').style.display = doe ? 'none' : 'block';
   }
+  function vervang(naam, tekst) {      // het oude spel blijft als vorige staan
+    var oud = localStorage.getItem(naam);
+    if (tekst) localStorage.setItem(naam, tekst); else localStorage.removeItem(naam);
+    if (oud) localStorage.setItem(naam + '_vorige', oud);
+  }
   function herstart(tekst) {
-    try {
-      var oud = localStorage.getItem(SLEUTEL);
-      if (tekst) localStorage.setItem(SLEUTEL, tekst); else localStorage.removeItem(SLEUTEL);
-      if (oud) localStorage.setItem(SLEUTEL + '_vorige', oud);
-    } catch (e) { vraag(null, 'Dat lukt niet: dit toestel laat bewaren niet toe.'); return; }
+    try { vervang(sleutel(wie), tekst); } catch (e) { vraag(null, 'Dat lukt niet: dit toestel laat bewaren niet toe.'); return; }
     dicht = true;
     location.reload();
   }
@@ -158,10 +162,10 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
     } catch (e) { return null; }
   }
   el('vbewaar').onclick = function () {
-    var tekst = lees(SLEUTEL);
+    var tekst = lees(sleutel(wie));
     if (!tekst) { vraag(null, 'Er is nog niets bewaard.'); return; }
     var nu = new Date(), twee = function (n) { return (n < 10 ? '0' : '') + n; };
-    var naam = 'every-tale-niveau-' + niveau(tekst) + '-' + nu.getFullYear() + '-' + twee(nu.getMonth() + 1) + '-' + twee(nu.getDate()) + '.json';
+    var naam = 'every-tale-' + wie + '-niveau-' + niveau(tekst) + '-' + nu.getFullYear() + '-' + twee(nu.getMonth() + 1) + '-' + twee(nu.getDate()) + '.json';
     var bestand = new File([tekst], naam, { type: 'application/json' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [bestand] })) {
       navigator.share({ files: [bestand] }).then(function () { vraag(null, 'Bewaard.'); }, function (e) { if (e.name !== 'AbortError') laadNeer(bestand); });
@@ -180,12 +184,12 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
     var b = el('bestand').files[0];
     if (!b) return;
     b.text().then(function (tekst) {
-      var n = niveau(tekst), nu = niveau(lees(SLEUTEL));
+      var n = niveau(tekst), nu = niveau(lees(sleutel(wie)));
       if (n === null) { vraag(null, 'Dit bestand is geen voortgang van dit spel.'); return; }
-      vraag(function () { herstart(tekst); }, 'In dit bestand is Rood niveau ' + n + '. Je huidige voortgang' + (nu ? ', niveau ' + nu + ',' : '') + ' wordt vervangen. Doorgaan?');
+      if ((JSON.parse(tekst).wie || 'rood') !== wie) { vraag(null, 'Dit bestand is van een andere held. Kies die eerst in het hoofdmenu.'); return; }
+      vraag(function () { herstart(tekst); }, 'In dit bestand is ' + over + ' niveau ' + n + '. Je huidige voortgang' + (nu ? ', niveau ' + nu + ',' : '') + ' wordt vervangen. Doorgaan?');
     }, function () { vraag(null, 'Dit bestand is niet te lezen.'); });
   };
-  el('vopnieuw').onclick = function () { vraag(function () { herstart(''); }, 'Rood begint weer op niveau 1 met alleen de startbijl. Je huidige voortgang gaat verloren. Doorgaan?'); };
   el('vja').onclick = function () { if (wat) wat(); };
   el('vnee').onclick = function () { vraag(null, UITLEG); };
   el('vdicht').onclick = function () { el('voortgang').style.display = 'none'; };
