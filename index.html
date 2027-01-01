@@ -83,8 +83,8 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   });
 }());
 (function () {
-  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29568676,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-  var versie = '0.33.0';
+  var config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":29571128,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  var versie = '0.33.1';
   var laden = document.getElementById('laden'), melding = document.getElementById('melding');
   function fout(tekst) { laden.style.display = 'flex'; document.getElementById('baan').style.display = 'none'; melding.textContent = tekst; }
   var mist = Engine.getMissingFeatures({ threads: false });
@@ -212,6 +212,32 @@ p { margin: 0; font-size: 18px; line-height: 1.4; max-width: 34ch; }
   el('vdicht').onclick = function () { el('voortgang').style.display = 'none'; };
 }());
 
+// Merkt of de telefoon de pagina heeft afgesloten terwijl er werd gespeeld, zie spel/waak.gd. Wie netjes weggaat of naar een andere app
+// wisselt, laat geen spoor achter. Zo is het verschil te zien.
+(function () {
+  var NAAM = 'etmd_waak', weg = false, sinds = 0, vorige = null;
+  function wis() { sinds = 0; try { localStorage.removeItem(NAAM); } catch (e) {} }
+  try { vorige = JSON.parse(localStorage.getItem(NAAM)); } catch (e) {}
+  wis();
+  window.addEventListener('pagehide', function () { weg = true; wis(); });
+  window.addEventListener('pageshow', function () { weg = false; });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') wis(); });
+  window.etmdWaak = {
+    tik: function (wie) {
+      if (weg || document.visibilityState !== 'visible') return;
+      sinds = sinds || Date.now();
+      try { localStorage.setItem(NAAM, JSON.stringify({ wie: wie, sinds: sinds, tot: Date.now() })); } catch (e) {}
+    },
+    klaar: wis,
+    // Alleen als het net gebeurde. Ging het binnen een halve minuut al mis, dan niet vanzelf opnieuw, anders blijft het rondgaan.
+    afgebroken: function () {
+      var v = vorige; vorige = null;
+      if (!v || !v.wie || Date.now() - v.tot > 120000 || v.tot - v.sinds < 30000) return '';
+      return v.wie + '|' + Math.round((v.tot - v.sinds) / 60000);
+    }
+  };
+}());
+
 // De openingsfilm, zie spel/film.gd. Het beeld is een gedempte video, want alleen die mag op een iPhone beginnen zonder tik op de pagina zelf.
 // Het geluid loopt los via een kanaal dat al door een aanraking is gewekt, en volgt het beeld. Hapert de video, dan wacht het geluid mee.
 // Lukt er iets niet, dan begint het spel gewoon.
@@ -318,6 +344,12 @@ window.haalBestand = function (naam, versie, laatLiggen) {
     });
   }
   return l.fout || l.oud || null;
+};
+
+// Laat pakketten vallen die klaarstaan maar niet meer nodig zijn. lijst: namen met een komma ertussen, van wat mag blijven.
+window.vergeetBestanden = function (lijst) {
+  var blijft = lijst.split(',').map(function (n) { return 'pakket/' + n + '.pck'; });
+  Object.keys(onderweg).forEach(function (n) { if (n.indexOf('pakket/') === 0 && onderweg[n].inhoud && blijft.indexOf(n) < 0) delete onderweg[n]; });
 };
 
 // iPhone vanaf het beginscherm: na het kantelen rekent Safari de statusbalk nog mee en blijft er onder een balk leeg.
